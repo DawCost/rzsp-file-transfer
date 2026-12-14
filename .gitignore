@@ -1,0 +1,9 @@
+*.key
+*.class
+*.packet
+*.part
+.build/
+sender/
+receiver/
+trusted/
+received/
