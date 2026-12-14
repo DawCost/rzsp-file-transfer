@@ -27,6 +27,7 @@ public class TransferWindow extends JFrame
         super("Передача файлов");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(820, 620);
+        setMinimumSize(new Dimension(660, 500));
         setLocationByPlatform(true);
         JPanel keys = new JPanel(new GridLayout(0, 2, 8, 6));
         addPath(keys, "Папка моих ключей", identity, true);
@@ -46,7 +47,10 @@ public class TransferWindow extends JFrame
         journal.setWrapStyleWord(true);
         JPanel center = new JPanel(new BorderLayout(8, 8));
         center.add(tabs, BorderLayout.NORTH);
-        center.add(new JScrollPane(journal), BorderLayout.CENTER);
+        JPanel messages = new JPanel(new BorderLayout(0, 4));
+        messages.add(new JLabel("Журнал передачи"), BorderLayout.NORTH);
+        messages.add(new JScrollPane(journal), BorderLayout.CENTER);
+        center.add(messages, BorderLayout.CENTER);
         center.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
         add(center);
         stop.setEnabled(false);
@@ -113,7 +117,10 @@ public class TransferWindow extends JFrame
 
     void log(String message)
     {
-        SwingUtilities.invokeLater(() -> journal.append(message + "\n"));
+        SwingUtilities.invokeLater(() -> {
+            journal.append(message + "\n");
+            journal.setCaretPosition(journal.getDocument().getLength());
+        });
     }
 
     private void error(Exception e)
@@ -131,7 +138,13 @@ public class TransferWindow extends JFrame
 
     private int port(JTextField field)
     {
-        int value = Integer.parseInt(field.getText().trim());
+        int value;
+        try{
+            value = Integer.parseInt(field.getText().trim());
+        }
+        catch(NumberFormatException e){
+            throw new IllegalArgumentException("Порт должен быть целым числом от 1 до 65535");
+        }
         if(value < 1 || value > 65535)
             throw new IllegalArgumentException("Порт должен быть от 1 до 65535");
         return value;
@@ -145,6 +158,8 @@ public class TransferWindow extends JFrame
             int signature = signing.getSelectedIndex();
             int number = port(port);
             String address = host.getText().trim();
+            if(address.isEmpty())
+                throw new IllegalArgumentException("Укажите адрес получателя");
             send.setEnabled(false);
             new SwingWorker<Void, Void>(){
                 protected Void doInBackground() throws Exception
@@ -217,6 +232,8 @@ public class TransferWindow extends JFrame
     private void start()
     {
         try{
+            if(bind.getText().trim().isEmpty())
+                throw new IllegalArgumentException("Укажите адрес прослушивания");
             TransferServer value = new TransferServer(bind.getText().trim(), port(listenPort),
                     path(directory), path(identity), path(trusted), this::log);
             server = value;
