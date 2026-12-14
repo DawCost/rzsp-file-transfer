@@ -3,6 +3,7 @@ import java.awt.event.*;
 import java.nio.file.*;
 import javax.swing.*;
 
+/** Окно отправки и приёма файлов. */
 public class TransferWindow extends JFrame
 {
     final JTextField identity = new JTextField();
@@ -22,6 +23,9 @@ public class TransferWindow extends JFrame
     final JButton stop = new JButton("Остановить");
     private TransferServer server;
 
+    /**
+     * Создаёт окно и подключает обработчики кнопок.
+     */
     public TransferWindow()
     {
         super("Передача файлов");
@@ -58,6 +62,10 @@ public class TransferWindow extends JFrame
         start.addActionListener(e -> start());
         stop.addActionListener(e -> stop());
         addWindowListener(new WindowAdapter(){
+            /**
+             * Останавливает сервер при закрытии окна.
+             * @param e событие окна
+             */
             public void windowClosed(WindowEvent e)
             {
                 stop();
@@ -65,6 +73,10 @@ public class TransferWindow extends JFrame
         });
     }
 
+    /**
+     * Создаёт панель выбора файла, адреса и алгоритмов.
+     * @return панель отправки
+     */
     private JPanel senderPanel()
     {
         JPanel panel = new JPanel(new GridLayout(0, 2, 8, 6));
@@ -80,6 +92,10 @@ public class TransferWindow extends JFrame
         return panel;
     }
 
+    /**
+     * Создаёт панель настроек приёма.
+     * @return панель приёма
+     */
     private JPanel receiverPanel()
     {
         JPanel panel = new JPanel(new GridLayout(0, 2, 8, 6));
@@ -93,12 +109,25 @@ public class TransferWindow extends JFrame
         return panel;
     }
 
+    /**
+     * Добавляет подпись и поле в панель.
+     * @param panel панель для добавления строки
+     * @param label подпись поля
+     * @param field поле ввода или выбора
+     */
     private void addRow(JPanel panel, String label, JComponent field)
     {
         panel.add(new JLabel(label));
         panel.add(field);
     }
 
+    /**
+     * Добавляет поле пути с кнопкой выбора файла или папки.
+     * @param panel панель для добавления строки
+     * @param label подпись поля
+     * @param field поле ввода или выбора
+     * @param folder true для выбора папки
+     */
     private void addPath(JPanel panel, String label, JTextField field, boolean folder)
     {
         JPanel row = new JPanel(new BorderLayout(6, 0));
@@ -115,20 +144,34 @@ public class TransferWindow extends JFrame
         addRow(panel, label, row);
     }
 
+    /**
+     * Пишет событие через Log4j и добавляет его в журнал окна.
+     * @param message сообщение о событии
+     */
     void log(String message)
     {
+        Main.LOG.info(message);
         SwingUtilities.invokeLater(() -> {
             journal.append(message + "\n");
             journal.setCaretPosition(journal.getDocument().getLength());
         });
     }
 
+    /**
+     * Показывает в журнале причину ошибки фоновой операции.
+     * @param e ошибка операции
+     */
     private void error(Exception e)
     {
         Throwable cause = e.getCause() == null ? e : e.getCause();
         log("Ошибка: " + cause.getMessage());
     }
 
+    /**
+     * Проверяет заполнение поля и возвращает указанный путь.
+     * @param field поле ввода или выбора
+     * @return путь из поля
+     */
     private Path path(JTextField field)
     {
         if(field.getText().trim().isEmpty())
@@ -136,6 +179,11 @@ public class TransferWindow extends JFrame
         return Paths.get(field.getText().trim());
     }
 
+    /**
+     * Читает порт и проверяет диапазон от 1 до 65535.
+     * @param field поле ввода или выбора
+     * @return номер порта
+     */
     private int port(JTextField field)
     {
         int value;
@@ -150,6 +198,9 @@ public class TransferWindow extends JFrame
         return value;
     }
 
+    /**
+     * Проверяет параметры и запускает отправку без блокировки окна.
+     */
     private void send()
     {
         try{
@@ -162,12 +213,20 @@ public class TransferWindow extends JFrame
                 throw new IllegalArgumentException("Укажите адрес получателя");
             send.setEnabled(false);
             new SwingWorker<Void, Void>(){
+                /**
+                 * Выполняет операцию в фоновом потоке.
+                 * @return null после завершения операции
+                 * @throws Exception при ошибке операции с файлами, ключами или соединением
+                 */
                 protected Void doInBackground() throws Exception
                 {
                     TransferClient.send(input, keys, receiver, encryption, signature, address, number,
                             TransferWindow.this::log);
                     return null;
                 }
+                /**
+                 * Возвращает кнопки в рабочее состояние и проверяет результат операции.
+                 */
                 protected void done()
                 {
                     send.setEnabled(true);
@@ -185,6 +244,10 @@ public class TransferWindow extends JFrame
         }
     }
 
+    /**
+     * Открывает выбор новой папки и запускает создание ключей.
+     * @param button кнопка создания ключей
+     */
     private void generate(JButton button)
     {
         JFileChooser chooser = new JFileChooser();
@@ -195,11 +258,19 @@ public class TransferWindow extends JFrame
         Path target = chooser.getSelectedFile().toPath();
         button.setEnabled(false);
         new SwingWorker<Void, Void>(){
+            /**
+             * Выполняет операцию в фоновом потоке.
+             * @return null после завершения операции
+             * @throws Exception при ошибке операции с файлами, ключами или соединением
+             */
             protected Void doInBackground() throws Exception
             {
                 Crypto.generateKeys(target);
                 return null;
             }
+            /**
+             * Возвращает кнопки в рабочее состояние и проверяет результат операции.
+             */
             protected void done()
             {
                 button.setEnabled(true);
@@ -215,6 +286,9 @@ public class TransferWindow extends JFrame
         }.execute();
     }
 
+    /**
+     * Выводит отпечаток выбранного открытого ключа.
+     */
     private void showFingerprint()
     {
         JFileChooser chooser = new JFileChooser();
@@ -229,6 +303,9 @@ public class TransferWindow extends JFrame
         }
     }
 
+    /**
+     * Проверяет настройки и запускает приём в фоновом потоке.
+     */
     private void start()
     {
         try{
@@ -240,6 +317,11 @@ public class TransferWindow extends JFrame
             start.setEnabled(false);
             stop.setEnabled(true);
             new SwingWorker<Void, Void>(){
+                /**
+                 * Выполняет операцию в фоновом потоке.
+                 * @return null после завершения операции
+                 * @throws Exception при ошибке операции с файлами, ключами или соединением
+                 */
                 protected Void doInBackground() throws Exception
                 {
                     try(TransferServer receiver = value){
@@ -247,6 +329,9 @@ public class TransferWindow extends JFrame
                     }
                     return null;
                 }
+                /**
+                 * Возвращает кнопки в рабочее состояние и проверяет результат операции.
+                 */
                 protected void done()
                 {
                     server = null;
@@ -266,6 +351,9 @@ public class TransferWindow extends JFrame
         }
     }
 
+    /**
+     * Останавливает приём и закрывает активное соединение.
+     */
     private void stop()
     {
         try{

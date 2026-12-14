@@ -3,6 +3,7 @@ import java.net.*;
 import java.nio.file.*;
 import java.util.function.Consumer;
 
+/** Последовательный приём файлов по TCP. */
 public class TransferServer implements AutoCloseable
 {
     private final ServerSocket server;
@@ -12,6 +13,16 @@ public class TransferServer implements AutoCloseable
     private final Consumer<String> log;
     private volatile Socket active;
 
+    /**
+     * Проверяет папку приёма и открывает порт.
+     * @param address адрес прослушивания
+     * @param port номер порта
+     * @param directory папка для файлов
+     * @param identity папка собственных ключей
+     * @param trusted папка доверенных открытых ключей отправителя
+     * @param log обработчик сообщений журнала
+     * @throws Exception при ошибке операции с файлами, ключами или соединением
+     */
     public TransferServer(String address, int port, Path directory, Path identity, Path trusted,
             Consumer<String> log) throws Exception
     {
@@ -31,11 +42,19 @@ public class TransferServer implements AutoCloseable
         }
     }
 
+    /**
+     * Возвращает порт, занятый сервером.
+     * @return номер порта
+     */
     public int port()
     {
         return server.getLocalPort();
     }
 
+    /**
+     * Принимает соединения до закрытия сервера.
+     * @throws Exception при ошибке операции с файлами, ключами или соединением
+     */
     public void run() throws Exception
     {
         Crypto.load(identity.resolve("receiver.key"), "RSA", true);
@@ -61,10 +80,17 @@ public class TransferServer implements AutoCloseable
         log.accept("Приём остановлен");
     }
 
+    /**
+     * Принимает один файл и отправляет результат проверки клиенту.
+     * @param client текущее соединение
+     */
     private void serve(Socket client)
     {
         java.util.Timer deadline = new java.util.Timer(true);
         deadline.schedule(new java.util.TimerTask(){
+            /**
+             * Закрывает соединение по истечении общего времени передачи.
+             */
             public void run()
             {
                 try{
@@ -99,6 +125,10 @@ public class TransferServer implements AutoCloseable
         }
     }
 
+    /**
+     * Закрывает сервер и текущее соединение.
+     * @throws IOException при ошибке чтения, записи или неверных данных
+     */
     public void close() throws IOException
     {
         server.close();
