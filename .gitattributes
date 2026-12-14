@@ -1,2 +1,3 @@
 *.java linguist-language=Java linguist-detectable=true linguist-vendored=false linguist-generated=false
 lib/** linguist-vendored
+docs/** linguist-generated
