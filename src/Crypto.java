@@ -13,6 +13,7 @@ import org.bouncycastle.crypto.engines.*;
 import org.bouncycastle.crypto.modes.G3413CTRBlockCipher;
 import org.bouncycastle.crypto.params.*;
 
+/** Ключи, подписи и шифрование через Bouncy Castle. */
 public class Crypto
 {
     public static final SecureRandom RANDOM = new SecureRandom();
@@ -23,6 +24,11 @@ public class Crypto
         Security.addProvider(new BouncyCastleProvider());
     }
 
+    /**
+     * Создаёт массив случайных байтов.
+     * @param size число байтов
+     * @return случайные байты
+     */
     public static byte[] random(int size)
     {
         byte[] value = new byte[size];
@@ -30,6 +36,13 @@ public class Crypto
         return value;
     }
 
+    /**
+     * Создаёт временный файл с ограниченными правами, если их поддерживает файловая система.
+     * @param directory папка для файлов
+     * @param prefix начало имени временного файла
+     * @return путь созданного файла
+     * @throws IOException при ошибке чтения, записи или неверных данных
+     */
     public static Path temporary(Path directory, String prefix) throws IOException
     {
         if(Files.getFileStore(directory).supportsFileAttributeView("posix"))
@@ -38,6 +51,11 @@ public class Crypto
         return Files.createTempFile(directory, prefix, ".part");
     }
 
+    /**
+     * Создаёт новую папку и три пары ключей: для приёма и двух видов подписи.
+     * @param directory папка для файлов
+     * @throws Exception при ошибке операции с файлами, ключами или соединением
+     */
     public static void generateKeys(Path directory) throws Exception
     {
         if(Files.getFileStore(directory.toAbsolutePath().getParent()).supportsFileAttributeView("posix"))
@@ -54,6 +72,13 @@ public class Crypto
         savePair(directory, "gost-sign", gost.generateKeyPair());
     }
 
+    /**
+     * Сохраняет открытый и закрытый ключи в отдельные файлы.
+     * @param directory папка для файлов
+     * @param name имя файла без расширения
+     * @param pair сохраняемая пара ключей
+     * @throws IOException при ошибке чтения, записи или неверных данных
+     */
     private static void savePair(Path directory, String name, KeyPair pair) throws IOException
     {
         Files.write(directory.resolve(name + ".pub"), pair.getPublic().getEncoded(),
@@ -67,6 +92,14 @@ public class Crypto
         Files.write(secret, pair.getPrivate().getEncoded());
     }
 
+    /**
+     * Читает открытый ключ X.509 или закрытый ключ PKCS#8.
+     * @param file исходный файл
+     * @param algorithm название алгоритма ключа для KeyFactory
+     * @param secret true для закрытого ключа
+     * @return прочитанный ключ
+     * @throws Exception при ошибке операции с файлами, ключами или соединением
+     */
     public static Key load(Path file, String algorithm, boolean secret) throws Exception
     {
         if(Files.size(file) > 16384)
@@ -78,6 +111,12 @@ public class Crypto
         return factory.generatePublic(new X509EncodedKeySpec(data));
     }
 
+    /**
+     * Выбирает имя файла ключа подписи без расширения.
+     * @param algorithm номер алгоритма: 0 или 1
+     * @return имя ключа без расширения
+     * @throws IOException при ошибке чтения, записи или неверных данных
+     */
     public static String signingName(int algorithm) throws IOException
     {
         if(algorithm == 0)
@@ -87,6 +126,14 @@ public class Crypto
         throw new IOException("Неизвестный алгоритм подписи");
     }
 
+    /**
+     * Загружает ключ выбранного алгоритма подписи.
+     * @param directory папка для файлов
+     * @param algorithm номер алгоритма: 0 или 1
+     * @param secret true для закрытого ключа
+     * @return ключ подписи
+     * @throws Exception при ошибке операции с файлами, ключами или соединением
+     */
     public static Key signingKey(Path directory, int algorithm, boolean secret) throws Exception
     {
         String name = signingName(algorithm);
@@ -102,6 +149,12 @@ public class Crypto
         return load(directory.resolve(name), type, secret);
     }
 
+    /**
+     * Вычисляет отпечаток SHA-256 файла открытого ключа.
+     * @param file исходный файл
+     * @return отпечаток в шестнадцатеричном виде
+     * @throws Exception при ошибке операции с файлами, ключами или соединением
+     */
     public static String fingerprint(Path file) throws Exception
     {
         if(Files.size(file) > 16384)
@@ -113,6 +166,14 @@ public class Crypto
         return text.toString();
     }
 
+    /**
+     * Готовит объект для создания или проверки подписи.
+     * @param algorithm номер алгоритма: 0 или 1
+     * @param key ключ операции
+     * @param signing true для создания подписи, false для проверки
+     * @return настроенный объект подписи
+     * @throws Exception при ошибке операции с файлами, ключами или соединением
+     */
     public static Signature signature(int algorithm, Key key, boolean signing) throws Exception
     {
         signingName(algorithm);
@@ -132,6 +193,14 @@ public class Crypto
         return result;
     }
 
+    /**
+     * Шифрует или восстанавливает сеансовый ключ с помощью RSA-OAEP.
+     * @param data обрабатываемые байты
+     * @param key ключ операции
+     * @param encrypt true для шифрования
+     * @return зашифрованный или восстановленный ключ
+     * @throws Exception при ошибке операции с файлами, ключами или соединением
+     */
     public static byte[] wrap(byte[] data, Key key, boolean encrypt) throws Exception
     {
         Cipher rsa = Cipher.getInstance("RSA/NONE/OAEPPadding", "BC");
@@ -141,6 +210,14 @@ public class Crypto
         return rsa.doFinal(data);
     }
 
+    /**
+     * Создаёт шифр Кузнечик или Магма в режиме CTR.
+     * @param algorithm номер алгоритма: 0 или 1
+     * @param key ключ операции
+     * @param nonce начальное значение счётчика
+     * @return настроенный шифр CTR
+     * @throws IOException при ошибке чтения, записи или неверных данных
+     */
     public static G3413CTRBlockCipher stream(int algorithm, byte[] key, byte[] nonce) throws IOException
     {
         if(algorithm < 0 || algorithm > 1 || key.length != 32 || nonce.length != (algorithm == 0 ? 8 : 4))
@@ -159,19 +236,35 @@ public class Crypto
     {
         private final GOST28147Engine engine = new GOST28147Engine();
 
+        /**
+         * Возвращает название шифра.
+         * @return название Магма
+         */
         public String getAlgorithmName()
         {
             return "Magma";
         }
+        /**
+         * Возвращает размер блока Магмы в байтах.
+         * @return 8 байтов
+         */
         public int getBlockSize()
         {
             return 8;
         }
+        /**
+         * Сбрасывает состояние блочного шифра.
+         */
         public void reset()
         {
             engine.reset();
         }
 
+        /**
+         * Настраивает движок Магмы и порядок байтов ключа.
+         * @param encrypt true для шифрования
+         * @param parameters параметры ключа
+         */
         public void init(boolean encrypt, CipherParameters parameters)
         {
             byte[] key = ((KeyParameter)parameters).getKey().clone();
@@ -182,6 +275,12 @@ public class Crypto
             Arrays.fill(key, (byte)0);
         }
 
+        /**
+         * Меняет порядок байтов в указанном участке массива.
+         * @param data обрабатываемые байты
+         * @param offset начальная позиция во входном массиве
+         * @param length число байтов
+         */
         private void reverse(byte[] data, int offset, int length)
         {
             for(int i = 0; i < length / 2; i++){
@@ -191,6 +290,14 @@ public class Crypto
             }
         }
 
+        /**
+         * Обрабатывает один блок с преобразованием порядка байтов.
+         * @param input входной массив
+         * @param offset начальная позиция во входном массиве
+         * @param output выходной массив
+         * @param outOffset позиция в выходном массиве
+         * @return число обработанных байтов
+         */
         public int processBlock(byte[] input, int offset, byte[] output, int outOffset)
         {
             byte[] block = Arrays.copyOfRange(input, offset, offset + 8);

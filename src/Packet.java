@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.UUID;
 import org.bouncycastle.crypto.modes.G3413CTRBlockCipher;
 
+/** Заголовок передачи и обработка подписанного шифртекста. */
 public class Packet
 {
     public static final long MAX_SIZE = 1024L * 1024 * 1024;
@@ -17,6 +18,17 @@ public class Packet
     public final byte[] nonce;
     public final byte[] wrappedKey;
 
+    /**
+     * Проверяет поля и создаёт заголовок передачи.
+     * @param cipher номер шифра: 0 для Кузнечика, 1 для Магмы
+     * @param signing номер подписи: 0 для RSA-PSS, 1 для ГОСТ-2012
+     * @param id идентификатор передачи
+     * @param name имя файла без расширения
+     * @param size размер исходного файла в байтах
+     * @param nonce начальное значение счётчика
+     * @param wrappedKey сеансовый ключ, зашифрованный RSA-OAEP
+     * @throws IOException при ошибке чтения, записи или неверных данных
+     */
     private Packet(int cipher, int signing, UUID id, String name, long size, byte[] nonce,
             byte[] wrappedKey) throws IOException
     {
@@ -42,6 +54,11 @@ public class Packet
         this.wrappedKey = wrappedKey;
     }
 
+    /**
+     * Записывает поля заголовка в массив байтов.
+     * @return байты заголовка
+     * @throws IOException при ошибке чтения, записи или неверных данных
+     */
     public byte[] encode() throws IOException
     {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -58,6 +75,12 @@ public class Packet
         return bytes.toByteArray();
     }
 
+    /**
+     * Читает заголовок и проверяет допустимость его полей.
+     * @param header байты заголовка
+     * @return проверенный заголовок
+     * @throws IOException при ошибке чтения, записи или неверных данных
+     */
     public static Packet decode(byte[] header) throws IOException
     {
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(header));
@@ -77,6 +100,16 @@ public class Packet
         return new Packet(cipher, signing, id, name, size, nonce, wrapped);
     }
 
+    /**
+     * Шифрует файл в выходной поток и добавляет подпись заголовка и шифртекста.
+     * @param file исходный файл
+     * @param target поток для записи пакета
+     * @param identity папка собственных ключей
+     * @param receiver файл открытого ключа получателя
+     * @param cipher номер шифра: 0 для Кузнечика, 1 для Магмы
+     * @param signing номер подписи: 0 для RSA-PSS, 1 для ГОСТ-2012
+     * @throws Exception при ошибке операции с файлами, ключами или соединением
+     */
     public static void write(Path file, OutputStream target, Path identity, Path receiver, int cipher,
             int signing) throws Exception
     {
@@ -122,6 +155,15 @@ public class Packet
         }
     }
 
+    /**
+     * Проверяет подпись, расшифровывает файл и публикует его в отдельной папке передачи.
+     * @param source поток с пакетом
+     * @param directory папка для файлов
+     * @param identity папка собственных ключей
+     * @param trusted папка доверенных открытых ключей отправителя
+     * @return путь сохранённого файла
+     * @throws Exception при ошибке операции с файлами, ключами или соединением
+     */
     public static Path receive(InputStream source, Path directory, Path identity,
             Path trusted) throws Exception
     {
