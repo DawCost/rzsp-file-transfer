@@ -1,0 +1,1 @@
+typeSearchIndex = [{"l":"All Classes and Interfaces","u":"allclasses-index.html"},{"p":"<Unnamed>","l":"Crypto"},{"p":"<Unnamed>","l":"Crypto.Magma"},{"p":"<Unnamed>","l":"Main"},{"p":"<Unnamed>","l":"Packet"},{"p":"<Unnamed>","l":"TransferClient"},{"p":"<Unnamed>","l":"TransferServer"},{"p":"<Unnamed>","l":"TransferWindow"}];updateSearchResults();
