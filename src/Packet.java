@@ -76,16 +76,22 @@ public class Packet
         return new Packet(cipher, signing, id, name, size, nonce, wrapped);
     }
 
-    public static void create(Path file, Path packet, Path identity, Path receiver, int cipher, int signing) throws Exception
+    public static void write(Path file, OutputStream target, Path identity, Path receiver, int cipher, int signing) throws Exception
     {
         byte[] key = Crypto.random(32);
         try{
-            Packet header = new Packet(cipher, signing, UUID.randomUUID(), file.getFileName().toString(), Files.size(file), Crypto.random(cipher == 0 ? 8 : 4), Crypto.wrap(key, Crypto.load(receiver, "RSA", false), true));
+            String name = file.getFileName().toString();
+            long size = Files.size(file);
+            byte[] nonce = Crypto.random(cipher == 0 ? 8 : 4);
+            Key receiverKey = Crypto.load(receiver, "RSA", false);
+            byte[] wrappedKey = Crypto.wrap(key, receiverKey, true);
+            Packet header = new Packet(cipher, signing, UUID.randomUUID(), name, size, nonce, wrappedKey);
             byte[] encoded = header.encode();
             Signature signature = Crypto.signature(signing, Crypto.signingKey(identity, signing, true), true);
             signature.update(encoded);
             G3413CTRBlockCipher stream = Crypto.stream(cipher, key, header.nonce);
-            try(InputStream in = new BufferedInputStream(Files.newInputStream(file)); DataOutputStream out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(packet)))){
+            DataOutputStream out = new DataOutputStream(target);
+            try(InputStream in = new BufferedInputStream(Files.newInputStream(file))){
                 out.writeInt(encoded.length);
                 out.write(encoded);
                 byte[] buffer = new byte[65536];
@@ -104,6 +110,7 @@ public class Packet
                 byte[] value = signature.sign();
                 out.writeInt(value.length);
                 out.write(value);
+                out.flush();
             }
         }
         finally{

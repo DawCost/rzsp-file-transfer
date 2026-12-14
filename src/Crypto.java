@@ -88,9 +88,11 @@ public class Crypto
         return load(directory.resolve(signingName(algorithm) + (secret ? ".key" : ".pub")), algorithm == 0 ? "RSA" : "ECGOST3410-2012", secret);
     }
 
-    public static String fingerprint(Key key) throws Exception
+    public static String fingerprint(Path file) throws Exception
     {
-        byte[] hash = MessageDigest.getInstance("SHA-256").digest(key.getEncoded());
+        if(Files.size(file) > 16384)
+            throw new IOException("Слишком большой файл ключа");
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
         StringBuilder text = new StringBuilder();
         for(byte b : hash)
             text.append(String.format("%02x", b & 255));

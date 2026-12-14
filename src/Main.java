@@ -15,7 +15,7 @@ public class Main
                 System.out.println("Ключи созданы: " + args[1]);
             }
             else if(args[0].equals("fingerprint") && args.length == 2){
-                System.out.println(Crypto.fingerprint(Crypto.load(Paths.get(args[1]), args[1].contains("gost-sign") ? "ECGOST3410-2012" : "RSA", false)));
+                System.out.println(Crypto.fingerprint(Paths.get(args[1])));
             }
             else if(args[0].equals("receive") && args.length == 6){
                 final TransferServer server = new TransferServer(args[1], Integer.parseInt(args[2]), Paths.get(args[3]), Paths.get(args[4]), Paths.get(args[5]), System.out::println);

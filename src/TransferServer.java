@@ -14,9 +14,6 @@ public class TransferServer implements AutoCloseable
 
     public TransferServer(String address, int port, Path directory, Path identity, Path trusted, Consumer<String> log) throws Exception
     {
-        Crypto.load(identity.resolve("receiver.key"), "RSA", true);
-        Crypto.signingKey(trusted, 0, false);
-        Crypto.signingKey(trusted, 1, false);
         if(!Files.isDirectory(directory))
             throw new IOException("Папка приёма не существует");
         this.directory = directory;
@@ -35,8 +32,11 @@ public class TransferServer implements AutoCloseable
 
     public int port() { return server.getLocalPort(); }
 
-    public void run() throws IOException
+    public void run() throws Exception
     {
+        Crypto.load(identity.resolve("receiver.key"), "RSA", true);
+        Crypto.signingKey(trusted, 0, false);
+        Crypto.signingKey(trusted, 1, false);
         log.accept("Приём включён: " + server.getLocalSocketAddress());
         while(!server.isClosed()){
             try(Socket client = server.accept()){
