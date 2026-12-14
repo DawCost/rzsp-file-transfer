@@ -17,7 +17,8 @@ public class Packet
     public final byte[] nonce;
     public final byte[] wrappedKey;
 
-    private Packet(int cipher, int signing, UUID id, String name, long size, byte[] nonce, byte[] wrappedKey) throws IOException
+    private Packet(int cipher, int signing, UUID id, String name, long size, byte[] nonce,
+            byte[] wrappedKey) throws IOException
     {
         if(cipher < 0 || cipher > 1 || signing < 0 || signing > 1)
             throw new IOException("Неизвестный алгоритм");
@@ -76,7 +77,8 @@ public class Packet
         return new Packet(cipher, signing, id, name, size, nonce, wrapped);
     }
 
-    public static void write(Path file, OutputStream target, Path identity, Path receiver, int cipher, int signing) throws Exception
+    public static void write(Path file, OutputStream target, Path identity, Path receiver, int cipher,
+            int signing) throws Exception
     {
         byte[] key = Crypto.random(32);
         try{
@@ -85,9 +87,11 @@ public class Packet
             byte[] nonce = Crypto.random(cipher == 0 ? 8 : 4);
             Key receiverKey = Crypto.load(receiver, "RSA", false);
             byte[] wrappedKey = Crypto.wrap(key, receiverKey, true);
-            Packet header = new Packet(cipher, signing, UUID.randomUUID(), name, size, nonce, wrappedKey);
+            Packet header = new Packet(cipher, signing, UUID.randomUUID(), name, size, nonce,
+                    wrappedKey);
             byte[] encoded = header.encode();
-            Signature signature = Crypto.signature(signing, Crypto.signingKey(identity, signing, true), true);
+            Key senderKey = Crypto.signingKey(identity, signing, true);
+            Signature signature = Crypto.signature(signing, senderKey, true);
             signature.update(encoded);
             G3413CTRBlockCipher stream = Crypto.stream(cipher, key, header.nonce);
             DataOutputStream out = new DataOutputStream(target);
@@ -118,7 +122,8 @@ public class Packet
         }
     }
 
-    public static Path receive(InputStream source, Path directory, Path identity, Path trusted) throws Exception
+    public static Path receive(InputStream source, Path directory, Path identity,
+            Path trusted) throws Exception
     {
         DataInputStream in = new DataInputStream(source);
         int length = in.readInt();
@@ -127,7 +132,8 @@ public class Packet
         byte[] encoded = new byte[length];
         in.readFully(encoded);
         Packet header = decode(encoded);
-        Signature signature = Crypto.signature(header.signing, Crypto.signingKey(trusted, header.signing, false), false);
+        Key senderKey = Crypto.signingKey(trusted, header.signing, false);
+        Signature signature = Crypto.signature(header.signing, senderKey, false);
         signature.update(encoded);
         Path encrypted = Crypto.temporary(directory, ".cipher-");
         Path folder = directory.resolve(header.id.toString());
@@ -156,13 +162,15 @@ public class Packet
                 throw new SignatureException("Подпись не прошла проверку: файл отклонён");
             if(in.read() != -1)
                 throw new IOException("Лишние данные после подписи");
-            byte[] key = Crypto.wrap(header.wrappedKey, Crypto.load(identity.resolve("receiver.key"), "RSA", true), false);
+            Key receiverKey = Crypto.load(identity.resolve("receiver.key"), "RSA", true);
+            byte[] key = Crypto.wrap(header.wrappedKey, receiverKey, false);
             try{
                 G3413CTRBlockCipher stream = Crypto.stream(header.cipher, key, header.nonce);
                 Files.createDirectory(folder);
                 created = true;
                 plain = Crypto.temporary(folder, ".plain-");
-                try(InputStream ciphertext = new BufferedInputStream(Files.newInputStream(encrypted)); OutputStream out = new BufferedOutputStream(Files.newOutputStream(plain))){
+                try(InputStream ciphertext = new BufferedInputStream(Files.newInputStream(encrypted));
+                        OutputStream out = new BufferedOutputStream(Files.newOutputStream(plain))){
                     byte[] buffer = new byte[65536];
                     int count;
                     while((count = ciphertext.read(buffer)) != -1){

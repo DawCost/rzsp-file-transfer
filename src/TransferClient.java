@@ -7,7 +7,8 @@ import java.util.function.Consumer;
 
 public class TransferClient
 {
-    public static void send(Path file, Path identity, Path receiver, int cipher, int signing, String host, int port, Consumer<String> log) throws Exception
+    public static void send(Path file, Path identity, Path receiver, int cipher, int signing,
+            String host, int port, Consumer<String> log) throws Exception
     {
         if(cipher < 0 || cipher > 1 || signing < 0 || signing > 1)
             throw new IOException("Неизвестный алгоритм");
@@ -19,8 +20,12 @@ public class TransferClient
             timer.schedule(new TimerTask(){
                 public void run()
                 {
-                    try { socket.close(); }
-                    catch(IOException e) { log.accept(e.getMessage()); }
+                    try{
+                        socket.close();
+                    }
+                    catch(IOException e){
+                        log.accept(e.getMessage());
+                    }
                 }
             }, 120000);
             socket.connect(new InetSocketAddress(host, port), 10000);

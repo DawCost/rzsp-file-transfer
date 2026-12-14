@@ -12,7 +12,8 @@ public class TransferServer implements AutoCloseable
     private final Consumer<String> log;
     private volatile Socket active;
 
-    public TransferServer(String address, int port, Path directory, Path identity, Path trusted, Consumer<String> log) throws Exception
+    public TransferServer(String address, int port, Path directory, Path identity, Path trusted,
+            Consumer<String> log) throws Exception
     {
         if(!Files.isDirectory(directory))
             throw new IOException("Папка приёма не существует");
@@ -30,7 +31,10 @@ public class TransferServer implements AutoCloseable
         }
     }
 
-    public int port() { return server.getLocalPort(); }
+    public int port()
+    {
+        return server.getLocalPort();
+    }
 
     public void run() throws Exception
     {
@@ -63,11 +67,17 @@ public class TransferServer implements AutoCloseable
         deadline.schedule(new java.util.TimerTask(){
             public void run()
             {
-                try { client.close(); } catch(IOException e) { log.accept(e.getMessage()); }
+                try{
+                    client.close();
+                }
+                catch(IOException e){
+                    log.accept(e.getMessage());
+                }
             }
         }, 120000);
         try{
-            Path result = Packet.receive(new BufferedInputStream(client.getInputStream()), directory, identity, trusted);
+            Path result = Packet.receive(new BufferedInputStream(client.getInputStream()), directory,
+                    identity, trusted);
             log.accept("Проверено и сохранено: " + result);
             DataOutputStream out = new DataOutputStream(client.getOutputStream());
             out.writeUTF("OK: " + result.getFileName());
@@ -84,7 +94,9 @@ public class TransferServer implements AutoCloseable
                 log.accept("Не удалось вернуть ответ: " + error.getMessage());
             }
         }
-        finally { deadline.cancel(); }
+        finally{
+            deadline.cancel();
+        }
     }
 
     public void close() throws IOException

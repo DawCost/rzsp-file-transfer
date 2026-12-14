@@ -54,7 +54,10 @@ public class TransferWindow extends JFrame
         start.addActionListener(e -> start());
         stop.addActionListener(e -> stop());
         addWindowListener(new WindowAdapter(){
-            public void windowClosed(WindowEvent e) { stop(); }
+            public void windowClosed(WindowEvent e)
+            {
+                stop();
+            }
         });
     }
 
@@ -146,18 +149,25 @@ public class TransferWindow extends JFrame
             new SwingWorker<Void, Void>(){
                 protected Void doInBackground() throws Exception
                 {
-                    TransferClient.send(input, keys, receiver, encryption, signature, address, number, TransferWindow.this::log);
+                    TransferClient.send(input, keys, receiver, encryption, signature, address, number,
+                            TransferWindow.this::log);
                     return null;
                 }
                 protected void done()
                 {
                     send.setEnabled(true);
-                    try { get(); }
-                    catch(Exception e) { error(e); }
+                    try{
+                        get();
+                    }
+                    catch(Exception e){
+                        error(e);
+                    }
                 }
             }.execute();
         }
-        catch(Exception e) { error(e); }
+        catch(Exception e){
+            error(e);
+        }
     }
 
     private void generate(JButton button)
@@ -183,7 +193,9 @@ public class TransferWindow extends JFrame
                     identity.setText(target.toAbsolutePath().toString());
                     log("Ключи созданы: " + target);
                 }
-                catch(Exception e) { error(e); }
+                catch(Exception e){
+                    error(e);
+                }
             }
         }.execute();
     }
@@ -194,14 +206,19 @@ public class TransferWindow extends JFrame
         if(chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION)
             return;
         Path key = chooser.getSelectedFile().toPath();
-        try { log(key.getFileName() + ": SHA-256 " + Crypto.fingerprint(key)); }
-        catch(Exception e) { error(e); }
+        try{
+            log(key.getFileName() + ": SHA-256 " + Crypto.fingerprint(key));
+        }
+        catch(Exception e){
+            error(e);
+        }
     }
 
     private void start()
     {
         try{
-            TransferServer value = new TransferServer(bind.getText().trim(), port(listenPort), path(directory), path(identity), path(trusted), this::log);
+            TransferServer value = new TransferServer(bind.getText().trim(), port(listenPort),
+                    path(directory), path(identity), path(trusted), this::log);
             server = value;
             start.setEnabled(false);
             stop.setEnabled(true);
@@ -218,12 +235,18 @@ public class TransferWindow extends JFrame
                     server = null;
                     start.setEnabled(true);
                     stop.setEnabled(false);
-                    try { get(); }
-                    catch(Exception e) { error(e); }
+                    try{
+                        get();
+                    }
+                    catch(Exception e){
+                        error(e);
+                    }
                 }
             }.execute();
         }
-        catch(Exception e) { error(e); }
+        catch(Exception e){
+            error(e);
+        }
     }
 
     private void stop()
@@ -232,6 +255,8 @@ public class TransferWindow extends JFrame
             if(server != null)
                 server.close();
         }
-        catch(Exception e) { error(e); }
+        catch(Exception e){
+            error(e);
+        }
     }
 }

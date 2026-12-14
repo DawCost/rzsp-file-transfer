@@ -33,14 +33,16 @@ public class Crypto
     public static Path temporary(Path directory, String prefix) throws IOException
     {
         if(Files.getFileStore(directory).supportsFileAttributeView("posix"))
-            return Files.createTempFile(directory, prefix, ".part", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+            return Files.createTempFile(directory, prefix, ".part",
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         return Files.createTempFile(directory, prefix, ".part");
     }
 
     public static void generateKeys(Path directory) throws Exception
     {
         if(Files.getFileStore(directory.toAbsolutePath().getParent()).supportsFileAttributeView("posix"))
-            Files.createDirectory(directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            Files.createDirectory(directory,
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         else
             Files.createDirectory(directory);
         KeyPairGenerator rsa = KeyPairGenerator.getInstance("RSA", "BC");
@@ -54,10 +56,12 @@ public class Crypto
 
     private static void savePair(Path directory, String name, KeyPair pair) throws IOException
     {
-        Files.write(directory.resolve(name + ".pub"), pair.getPublic().getEncoded(), StandardOpenOption.CREATE_NEW);
+        Files.write(directory.resolve(name + ".pub"), pair.getPublic().getEncoded(),
+                StandardOpenOption.CREATE_NEW);
         Path secret = directory.resolve(name + ".key");
         if(Files.getFileStore(directory).supportsFileAttributeView("posix"))
-            Files.createFile(secret, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+            Files.createFile(secret,
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         else
             Files.createFile(secret);
         Files.write(secret, pair.getPrivate().getEncoded());
@@ -85,7 +89,17 @@ public class Crypto
 
     public static Key signingKey(Path directory, int algorithm, boolean secret) throws Exception
     {
-        return load(directory.resolve(signingName(algorithm) + (secret ? ".key" : ".pub")), algorithm == 0 ? "RSA" : "ECGOST3410-2012", secret);
+        String name = signingName(algorithm);
+        if(secret)
+            name += ".key";
+        else
+            name += ".pub";
+        String type;
+        if(algorithm == 0)
+            type = "RSA";
+        else
+            type = "ECGOST3410-2012";
+        return load(directory.resolve(name), type, secret);
     }
 
     public static String fingerprint(Path file) throws Exception
@@ -102,9 +116,15 @@ public class Crypto
     public static Signature signature(int algorithm, Key key, boolean signing) throws Exception
     {
         signingName(algorithm);
-        Signature result = Signature.getInstance(algorithm == 0 ? "RSASSA-PSS" : "ECGOST3410-2012-256", "BC");
+        String type;
         if(algorithm == 0)
-            result.setParameter(new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1));
+            type = "RSASSA-PSS";
+        else
+            type = "ECGOST3410-2012-256";
+        Signature result = Signature.getInstance(type, "BC");
+        if(algorithm == 0)
+            result.setParameter(new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32,
+                    1));
         if(signing)
             result.initSign((PrivateKey)key, RANDOM);
         else
@@ -115,7 +135,8 @@ public class Crypto
     public static byte[] wrap(byte[] data, Key key, boolean encrypt) throws Exception
     {
         Cipher rsa = Cipher.getInstance("RSA/NONE/OAEPPadding", "BC");
-        OAEPParameterSpec parameters = new OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT);
+        OAEPParameterSpec parameters = new OAEPParameterSpec("SHA-256", "MGF1",
+                MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT);
         rsa.init(encrypt ? Cipher.ENCRYPT_MODE : Cipher.DECRYPT_MODE, key, parameters, RANDOM);
         return rsa.doFinal(data);
     }
@@ -124,7 +145,11 @@ public class Crypto
     {
         if(algorithm < 0 || algorithm > 1 || key.length != 32 || nonce.length != (algorithm == 0 ? 8 : 4))
             throw new IOException("Неверные параметры шифрования");
-        BlockCipher engine = algorithm == 0 ? new GOST3412_2015Engine() : new Magma();
+        BlockCipher engine;
+        if(algorithm == 0)
+            engine = new GOST3412_2015Engine();
+        else
+            engine = new Magma();
         G3413CTRBlockCipher cipher = new G3413CTRBlockCipher(engine);
         cipher.init(true, new ParametersWithIV(new KeyParameter(key), nonce));
         return cipher;
@@ -134,16 +159,26 @@ public class Crypto
     {
         private final GOST28147Engine engine = new GOST28147Engine();
 
-        public String getAlgorithmName() { return "Magma"; }
-        public int getBlockSize() { return 8; }
-        public void reset() { engine.reset(); }
+        public String getAlgorithmName()
+        {
+            return "Magma";
+        }
+        public int getBlockSize()
+        {
+            return 8;
+        }
+        public void reset()
+        {
+            engine.reset();
+        }
 
         public void init(boolean encrypt, CipherParameters parameters)
         {
             byte[] key = ((KeyParameter)parameters).getKey().clone();
             for(int i = 0; i < key.length; i += 4)
                 reverse(key, i, 4);
-            engine.init(encrypt, new ParametersWithSBox(new KeyParameter(key), GOST28147Engine.getSBox("Param-Z")));
+            engine.init(encrypt, new ParametersWithSBox(new KeyParameter(key),
+                    GOST28147Engine.getSBox("Param-Z")));
             Arrays.fill(key, (byte)0);
         }
 
